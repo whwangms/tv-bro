@@ -100,7 +100,7 @@ class MainActivity : AppCompatActivity(), BrowserShell.Host {
         /** The actions of keys that open a panel, a screen or another space: none over a video (see [perform]) */
         private val KEY_LOCKED_BY_VIDEO = setOf(BrowserAction.SITE_SETTINGS, BrowserAction.PAGE_VIDEOS,
             BrowserAction.BOOKMARKS, BrowserAction.DOWNLOADS, BrowserAction.BOOKMARK_PAGE, BrowserAction.HISTORY,
-            BrowserAction.SEND_TO_TV, BrowserAction.SETTINGS, BrowserAction.INCOGNITO, BrowserAction.SWITCH_PROFILE)
+            BrowserAction.SEND_TO_TV, BrowserAction.REMOTE_CONTROL, BrowserAction.SETTINGS, BrowserAction.INCOGNITO, BrowserAction.SWITCH_PROFILE)
         /**
          * When the app itself started the activity (it restarts), by [SystemClock.elapsedRealtime]: the user was
          * just there, so a fresh process does not lock the main profile
@@ -227,7 +227,7 @@ class MainActivity : AppCompatActivity(), BrowserShell.Host {
         requestedOrientation = shell.screenOrientation
         setContentView(shell.root)
         controller.viewHost = tabViewHost
-        controller.interfaceSiteView = if (uiMode == UiMode.TV) SiteView.TABLET else SiteView.MOBILE
+        controller.interfaceSiteView = if (uiMode == UiMode.TV) SiteView.DESKTOP else SiteView.MOBILE
 
         config.theme.subscribe(this.lifecycle, false) {
             when (it) {
@@ -629,7 +629,7 @@ class MainActivity : AppCompatActivity(), BrowserShell.Host {
                 //the panels and screens of a shell: one that has none leaves them
                 BrowserAction.SITE_SETTINGS, BrowserAction.PAGE_VIDEOS, BrowserAction.BOOKMARKS,
                 BrowserAction.DOWNLOADS, BrowserAction.BOOKMARK_PAGE, BrowserAction.HISTORY,
-                BrowserAction.SEND_TO_TV -> {}
+                BrowserAction.SEND_TO_TV, BrowserAction.REMOTE_CONTROL -> {}
             }
         }
 
@@ -639,6 +639,7 @@ class MainActivity : AppCompatActivity(), BrowserShell.Host {
                 BrowserAction.DOWNLOADS -> policy.downloads
                 BrowserAction.INCOGNITO -> policy.incognito
                 BrowserAction.SEND_TO_TV -> policy.sendToTv
+                BrowserAction.REMOTE_CONTROL -> policy.sendToTv
                 BrowserAction.SETTINGS -> policy.settings
                 BrowserAction.CLEAR_BROWSING_DATA -> policy.deleteHistory
                 BrowserAction.SWITCH_PROFILE -> kidsProfileEnabled

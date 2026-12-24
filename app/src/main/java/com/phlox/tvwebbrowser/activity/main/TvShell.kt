@@ -15,6 +15,7 @@ import android.util.Log
 import android.view.View
 import android.text.format.DateUtils
 import android.widget.RelativeLayout
+import android.widget.Toast
 import android.view.KeyEvent
 import android.os.SystemClock
 import android.view.ViewGroup
@@ -62,6 +63,8 @@ import com.phlox.tvwebbrowser.model.Download
 import com.phlox.tvwebbrowser.send.CloudInbox
 import com.phlox.tvwebbrowser.send.LocalSendPage
 import com.phlox.tvwebbrowser.send.SendRules
+import com.phlox.tvwebbrowser.remote.RemoteControlController
+import com.phlox.tvwebbrowser.remote.RemoteControlDialog
 import com.phlox.tvwebbrowser.send.SendSession
 import com.phlox.tvwebbrowser.send.SendSettings
 import com.phlox.tvwebbrowser.utils.VoiceSearchHelper
@@ -117,6 +120,7 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
             BrowserAction.BOOKMARK_PAGE -> Route.BOOKMARK_PAGE
             BrowserAction.HISTORY -> Route.HISTORY
             BrowserAction.SEND_TO_TV -> Route.SEND_SCREEN
+            BrowserAction.REMOTE_CONTROL -> Route.REMOTE_CONTROL
             else -> Route.ACTIVITY
         }
     }
@@ -131,7 +135,7 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
         SITE_PANEL, VIDEOS_PANEL, BOOKMARKS_PANEL, DOWNLOADS_PANEL,
         /** Adds the page to the bookmarks, or opens the form of its bookmark */
         BOOKMARK_PAGE,
-        HISTORY, SEND_SCREEN
+        HISTORY, SEND_SCREEN, REMOTE_CONTROL
     }
 
     private val activity = host.activity
@@ -318,6 +322,7 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
             Route.BOOKMARK_PAGE -> BookmarksNavigator.PageInfo.of(controller.currentTab.value)?.let { bookmarkPage(it) }
             Route.HISTORY -> showHistory()
             Route.SEND_SCREEN -> showSendScreen()
+            Route.REMOTE_CONTROL -> showRemoteControlDialog()
         }
         return true
     }
@@ -1072,6 +1077,36 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
             else activity.getString(R.string.send_page_opened_from, from))
     }
 
+    private val remoteControl by lazy {
+        RemoteControlController(activity, AppContext.provideConfig(), controller, lifecycleScope, object : RemoteControlController.Callbacks {
+            override fun toggleBar() {
+                if (vb.rlActionBar.isVisible) hideMenuOverlay() else showMenuOverlay()
+            }
+            override fun hideBar() {
+                if (vb.rlActionBar.isVisible) hideMenuOverlay()
+            }
+            override fun openHome() {
+                goHome()
+            }
+            override fun showToast(message: String) {
+                Toast.makeText(activity, message, Toast.LENGTH_SHORT).show()
+            }
+            override fun onNavigateBack() {
+                if (!controller.goBack()) showMenuOverlay()
+            }
+        })
+    }
+
+    private fun showRemoteControlDialog() {
+        if (!policy.sendToTv) return
+        remoteControl.startIfEnabled()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN && ContextCompat.checkSelfPermission(activity,
+                Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {
+            activity.launchForResult(ActivityResultContracts.RequestPermission(), Manifest.permission.ACCESS_LOCAL_NETWORK) {}
+        }
+        RemoteControlDialog.show(activity, activity, remoteControl)
+    }
+
     /** Android 17 asks the user before the app talks to devices of the local network */
     private fun showSendScreen() {
         if (!policy.sendToTv) return
@@ -1309,6 +1344,7 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
             //the screen stayed open while the activity was stopped
             override fun onStart(owner: LifecycleOwner) {
                 if (vb.vSendScreen.isOpen) sendSession.open()
+                if (policy.sendToTv) remoteControl.startIfEnabled()
             }
             override fun onPause(owner: LifecycleOwner) {
                 vb.vPlayerScreen.onPause()
@@ -1321,6 +1357,7 @@ class TvShell(private val host: BrowserShell.Host) : BrowserShell, ActionBar.Cal
             override fun onStop(owner: LifecycleOwner) = sendSession.close()
             override fun onDestroy(owner: LifecycleOwner) {
                 sendSession.close(abort = true)
+                remoteControl.stop()
                 vb.vPlayerScreen.close()
             }
         })

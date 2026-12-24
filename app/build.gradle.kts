@@ -13,9 +13,17 @@ android {
     namespace = "com.phlox.tvwebbrowser"
 
     defaultConfig {
-        applicationId = "com.phlox.tvwebbrowser"
-        versionCode = 89
-        versionName = "3.2.1"
+        applicationId = "com.wwh.desktvbrowser"
+        versionCode = 1
+        versionName = "1.0.0"
+
+        ndk {
+            abiFilters.clear()
+            abiFilters.add("arm64-v8a")
+            if (project.hasProperty("includeArm32")) {
+                abiFilters.add("armeabi-v7a")
+            }
+        }
     }
 
     signingConfigs {
@@ -50,7 +58,10 @@ android {
         abi {
             isEnable = project.hasProperty("enableAbiSplits")
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86_64")
+            include("arm64-v8a")
+            if (project.hasProperty("includeArm32")) {
+                include("armeabi-v7a")
+            }
             isUniversalApk = false
         }
     }
@@ -60,7 +71,7 @@ android {
         create("generic") {
             dimension = "appstore"
             isDefault = true
-            buildConfigField("Boolean", "BUILT_IN_AUTO_UPDATE", "true")
+            buildConfigField("Boolean", "BUILT_IN_AUTO_UPDATE", "false")
             pictureInPicture(true)
         }
         create("google") {

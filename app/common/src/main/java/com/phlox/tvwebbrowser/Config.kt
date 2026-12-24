@@ -352,10 +352,10 @@ class Config(val prefs: SharedPreferences, private val credentialsPrefs: SharedP
             ).apply()
         }
 
-    /** What the virtual cursor is to the page ([CursorPointer.AUTO] by default: it follows the site view) */
+    /** What the virtual cursor is to the page ([CursorPointer.MOUSE] by default for desktop-like control) */
     var cursorPointer: CursorPointer
         get() = prefs.getString(CURSOR_POINTER_KEY, null)
-            ?.let { name -> CursorPointer.entries.find { it.name == name } } ?: CursorPointer.AUTO
+            ?.let { name -> CursorPointer.entries.find { it.name == name } } ?: CursorPointer.MOUSE
         set(value) {
             prefs.edit().putString(CURSOR_POINTER_KEY, value.name).apply()
         }

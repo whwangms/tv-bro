@@ -12,7 +12,7 @@ class BarLayoutTest {
         assertTrue(BarLayout.DEFAULT.closeButton)
         assertEquals(listOf(NAVIGATE_BACK, NAVIGATE_FORWARD, REFRESH_PAGE), BarLayout.DEFAULT.start)
         assertEquals(listOf(PAGE_VIDEOS, BOOKMARKS, DOWNLOADS, INCOGNITO), BarLayout.DEFAULT.end)
-        assertEquals(listOf(FIND_IN_PAGE, HISTORY, SEND_TO_TV, SETTINGS, SWITCH_PROFILE), BarLayout.DEFAULT.menu)
+        assertEquals(listOf(FIND_IN_PAGE, HISTORY, REMOTE_CONTROL, SEND_TO_TV, SETTINGS, SWITCH_PROFILE), BarLayout.DEFAULT.menu)
         assertEquals(BarLayout.DEFAULT, BarLayout.DEFAULT.normalized())
     }
 

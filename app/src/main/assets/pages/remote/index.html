@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>DeskTV 遥控台</title>
+<link rel="stylesheet" href="remote.css">
+</head>
+<body>
+<div class="app">
+  <!-- 顶部连接状态与当前电视页面 -->
+  <header class="topbar">
+    <div class="status-wrap">
+      <span id="statusDot" class="dot offline"></span>
+      <span id="statusText" class="status-text">连接中...</span>
+    </div>
+    <div class="page-info">
+      <div id="tvTitle" class="tv-title">DeskTV Browser</div>
+      <div id="tvUrl" class="tv-url">--</div>
+    </div>
+    <button id="reconnectBtn" class="icon-btn" type="button" title="重新连接">↻</button>
+  </header>
+
+  <!-- 远程发送网址 -->
+  <form id="urlForm" class="input-bar">
+    <input id="urlInput" type="text" inputmode="url" placeholder="粘贴或输入网址 / 搜索词..." autocomplete="off" autocapitalize="off">
+    <button class="btn primary" type="submit">打开</button>
+    <button id="openNewTabBtn" class="btn secondary" type="button" title="在新标签页打开">+标签</button>
+  </form>
+
+  <!-- 模式切换 -->
+  <div class="mode-tabs">
+    <button id="tabPad" class="mode-tab active" type="button">触控板鼠标</button>
+    <button id="tabDpad" class="mode-tab" type="button">遥控器按键</button>
+  </div>
+
+  <!-- 触控板区域 -->
+  <section id="padSection" class="panel pad-section">
+    <div id="touchpad" class="touchpad" aria-label="触控板">
+      <div class="pad-hint">
+        <p>单指滑动：移动光标 · 轻点：左键</p>
+        <p>双指滑动：滚轮 · 双指轻点：右键</p>
+        <p>双击按住拖动：拖拽进度条 / 选文字</p>
+      </div>
+    </div>
+    <div class="pad-controls">
+      <button id="leftClickBtn" class="btn pad-btn" type="button">左键</button>
+      <button id="rightClickBtn" class="btn pad-btn" type="button">右键</button>
+      <label class="sens-wrap">
+        <span>灵敏度</span>
+        <input id="sensRange" type="range" min="0.8" max="3.5" step="0.1" value="1.8">
+      </label>
+    </div>
+  </section>
+
+  <!-- 遥控器方向键区域 -->
+  <section id="dpadSection" class="panel dpad-section" hidden>
+    <div class="dpad-grid">
+      <div></div>
+      <button class="dpad-btn" data-key="up" type="button">▲</button>
+      <div></div>
+      <button class="dpad-btn" data-key="left" type="button">◀</button>
+      <button class="dpad-btn ok" data-key="enter" type="button">OK</button>
+      <button class="dpad-btn" data-key="right" type="button">▶</button>
+      <div></div>
+      <button class="dpad-btn" data-key="down" type="button">▼</button>
+      <div></div>
+    </div>
+    <div class="dpad-extras">
+      <button class="btn secondary" data-key="back" type="button">返回</button>
+      <button class="btn secondary" data-key="home" type="button">主页</button>
+      <button class="btn secondary" data-key="backspace" type="button">退格</button>
+      <button class="btn secondary" data-action="toggle_bar" type="button">菜单栏</button>
+    </div>
+  </section>
+
+  <!-- 网页内输入框文字推送（调用手机中文输入法） -->
+  <form id="textForm" class="input-bar text-bar">
+    <input id="textInput" type="text" placeholder="输入文字到电视网页当前输入框..." autocomplete="off">
+    <button class="btn secondary" type="button" id="sendTextBtn">输入</button>
+    <button class="btn primary" type="submit">输入+回车</button>
+  </form>
+
+  <!-- 底部浏览器快捷操作 -->
+  <footer class="toolbar">
+    <button class="tool-btn" data-action="back" type="button">←<br><span>后退</span></button>
+    <button class="tool-btn" data-action="forward" type="button">→<br><span>前进</span></button>
+    <button class="tool-btn" data-action="reload" type="button">↻<br><span>刷新</span></button>
+    <button class="tool-btn" id="siteViewBtn" data-action="cycle_site_view" type="button">🖥<br><span id="siteViewLabel">桌面</span></button>
+    <button class="tool-btn" data-action="zoom_out" type="button">A-<br><span id="zoomLabel">100%</span></button>
+    <button class="tool-btn" data-action="zoom_in" type="button">A+<br><span>放大</span></button>
+    <button class="tool-btn" data-action="new_tab" type="button">＋<br><span>新标签</span></button>
+    <button class="tool-btn" data-action="close_tab" type="button">×<br><span>关标签</span></button>
+  </footer>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="remote.js"></script>
+</body>
+</html>

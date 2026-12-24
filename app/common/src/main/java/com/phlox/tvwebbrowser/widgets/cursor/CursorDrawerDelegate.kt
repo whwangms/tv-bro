@@ -206,6 +206,124 @@ class CursorDrawerDelegate(val context: Context, val surface: View, private val 
     }
 
     /**
+     * Moves the cursor by a relative delta (pixels of the surface), designed for external trackpad input.
+     * Unlike [setDirection], movement is immediate with no acceleration lag. Keeps the cursor visible and
+     * dispatches hover or drag events to the page.
+     */
+    fun moveBy(dx: Float, dy: Float) {
+        if (surface.width <= 0 || surface.height <= 0) return
+        val wasHidden = isCursorDisappear
+        lastCursorUpdate = SystemClock.uptimeMillis()
+        scheduleCursorHide()
+
+        val maxX = (surface.width - 1).toFloat()
+        val maxY = (surface.height - 1).toFloat()
+        val oldX = cursorPosition.x
+        val oldY = cursorPosition.y
+        val newX = bound(oldX + dx, 0f, maxX)
+        val newY = bound(oldY + dy, 0f, maxY)
+        cursorPosition.set(newX, newY)
+
+        if (dx != 0f || dy != 0f) {
+            if (dpadCenterPressed) {
+                flushPendingPress(oldX, oldY)
+                pointer.move(newX, newY, true)
+            } else {
+                pointer.move(newX, newY, false)
+            }
+        }
+        if (wasHidden) {
+            animateAppearing()
+        } else {
+            surface.postInvalidate()
+        }
+    }
+
+    /** Starts a primary button press from remote trackpad input (for drag gestures) */
+    fun remotePressDown() {
+        lastCursorUpdate = SystemClock.uptimeMillis()
+        scheduleCursorHide()
+        if (dpadCenterPressed) return
+        dpadCenterPressed = true
+        pressPending = false
+        pressPoint.set(cursorPosition)
+        if (pointerMode == PointerMode.MOUSE) {
+            pointer.move(cursorPosition.x, cursorPosition.y, false)
+        }
+        pointer.press(cursorPosition.x, cursorPosition.y)
+        surface.postInvalidate()
+    }
+
+    /** Releases a primary button press started by [remotePressDown] */
+    fun remotePressUp() {
+        lastCursorUpdate = SystemClock.uptimeMillis()
+        scheduleCursorHide()
+        if (!dpadCenterPressed) return
+        endPress(cancel = false)
+        surface.postInvalidate()
+    }
+
+    /** Dispatches a left click from remote trackpad input at the current cursor position */
+    fun remoteClick(): Boolean {
+        lastCursorUpdate = SystemClock.uptimeMillis()
+        scheduleCursorHide()
+        if (grabMode) {
+            exitGrabMode()
+            return true
+        }
+        if (dpadCenterPressed) {
+            endPress(cancel = false)
+            surface.postInvalidate()
+            return true
+        }
+        val x = cursorPosition.x
+        val y = cursorPosition.y
+        if (pointerMode == PointerMode.MOUSE) pointer.move(x, y, false)
+        pointer.press(x, y)
+        pointer.release(x, y)
+        surface.postInvalidate()
+        return true
+    }
+
+    /** Dispatches a double click from remote trackpad input */
+    fun remoteDoubleClick(): Boolean {
+        val first = remoteClick()
+        if (!first) return false
+        mainHandler.postDelayed({ remoteClick() }, 60L)
+        return true
+    }
+
+    /** Dispatches a right click (context menu) from remote trackpad input */
+    fun remoteContextClick(): Boolean {
+        lastCursorUpdate = SystemClock.uptimeMillis()
+        scheduleCursorHide()
+        if (dpadCenterPressed || grabMode) return false
+        val x = cursorPosition.x
+        val y = cursorPosition.y
+        if (pointerMode == PointerMode.MOUSE) pointer.move(x, y, false)
+        pointer.contextClick(x, y)
+        surface.postInvalidate()
+        return true
+    }
+
+    /**
+     * Scrolls the page under the current cursor position by pixel deltas [dx], [dy].
+     * Uses real mouse wheel events in mouse mode, falling back to [CursorScroller].
+     */
+    fun remoteScroll(dx: Float, dy: Float): Boolean {
+        if (dx == 0f && dy == 0f) return false
+        lastCursorUpdate = SystemClock.uptimeMillis()
+        scheduleCursorHide()
+        if (pointer.scroll(cursorPosition.x, cursorPosition.y, dx, dy)) {
+            surface.postInvalidate()
+            return true
+        }
+        scroller.scrollBy(dx.toInt(), dy.toInt(), cursorPosition, allowScrollHack = !dpadCenterPressed)
+        surface.postInvalidate()
+        return true
+    }
+
+    /**
      * Ends everything the page still believes is in flight (the press, the scroll hack, the hover
      * of a mouse) and stops the movement. Called when the cursor is turned off or its [pointerMode]
      * changes: from then on the key up events can no longer reach the cursor, so without this the

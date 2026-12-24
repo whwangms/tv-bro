@@ -47,6 +47,7 @@ enum class BrowserAction(val id: String, @StringRes val titleResId: Int, @Drawab
     BOOKMARK_PAGE("bookmark_page", R.string.bookmark_this_page, R.drawable.ic_favorites),
     HISTORY("history", R.string.history, R.drawable.ic_history),
     SEND_TO_TV("send_to_tv", R.string.send_title, R.drawable.ic_devices),
+    REMOTE_CONTROL("remote_control", R.string.remote_control_title, R.drawable.ic_devices),
     SETTINGS("settings", R.string.settings, R.drawable.ic_settings),
     /**
      * The other profile: the main one (behind the PIN) in the kids profile, the kids one in the main one; shells name it

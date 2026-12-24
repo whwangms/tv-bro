@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">TV Bro: TV Web Browser</string>
-    <string name="app_name_short" translatable="false">TV Bro</string>
+    <string name="app_name">DeskTV Browser</string>
+    <string name="app_name_short" translatable="false">DeskTV Browser</string>
     <string name="error">Error</string>
     <string name="ok">OK</string>
     <string name="url_prompt">Enter search text or URL</string>
@@ -508,7 +508,8 @@
     <string name="send_file_received">%s received</string>
     <string name="send_file_not_saved">Cannot save %s</string>
     <!-- the page of the TV, opened in a browser of another device of the same network -->
-    <string name="send_page_title">Send to TV Bro</string>
+    <string name="send_page_title">Send to DeskTV Browser</string>
+    <string name="remote_control_title">手机遥控 / 触控板</string>
     <string name="send_page_open_title">Open on the TV</string>
     <string name="send_page_address_hint">Address or search</string>
     <string name="send_page_send">Send</string>

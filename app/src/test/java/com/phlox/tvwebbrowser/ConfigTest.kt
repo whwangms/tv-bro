@@ -48,7 +48,7 @@ class ConfigTest {
 
     @Test
     fun cursorPointerFollowsTheSiteViewUnlessChosen() {
-        assertEquals(Config.CursorPointer.AUTO, config.cursorPointer)
+        assertEquals(Config.CursorPointer.MOUSE, config.cursorPointer)
         val auto = Config.CursorPointer.AUTO
         assertEquals(PointerMode.TOUCH, auto.pointerModeOf(SiteView.MOBILE))
         assertEquals(PointerMode.MOUSE, auto.pointerModeOf(SiteView.TABLET))
@@ -61,7 +61,7 @@ class ConfigTest {
         assertEquals(Config.CursorPointer.TOUCH, config.cursorPointer)
         //a value this version does not know
         config.prefs.edit().putString(Config.CURSOR_POINTER_KEY, "PEN").commit()
-        assertEquals(Config.CursorPointer.AUTO, config.cursorPointer)
+        assertEquals(Config.CursorPointer.MOUSE, config.cursorPointer)
     }
 
     @Test

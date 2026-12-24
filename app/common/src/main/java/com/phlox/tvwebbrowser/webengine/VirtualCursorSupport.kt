@@ -35,6 +35,27 @@ interface VirtualCursorSupport {
     fun moveCursorTo(x: Float, y: Float) {
         getCursorDrawerDelegate()?.moveTo(x, y)
     }
+    /** Moves the cursor by relative pixel delta [dx], [dy] from remote trackpad input */
+    fun moveCursorBy(dx: Float, dy: Float) {
+        getCursorDrawerDelegate()?.moveBy(dx, dy)
+    }
+    /** Dispatches a click from remote trackpad input */
+    fun remoteClick(): Boolean = getCursorDrawerDelegate()?.remoteClick() ?: false
+    /** Dispatches a double click from remote trackpad input */
+    fun remoteDoubleClick(): Boolean = getCursorDrawerDelegate()?.remoteDoubleClick() ?: false
+    /** Dispatches a right click from remote trackpad input */
+    fun remoteContextClick(): Boolean = getCursorDrawerDelegate()?.remoteContextClick() ?: false
+    /** Starts a remote drag press */
+    fun remotePressDown() {
+        getCursorDrawerDelegate()?.remotePressDown()
+    }
+    /** Ends a remote drag press */
+    fun remotePressUp() {
+        getCursorDrawerDelegate()?.remotePressUp()
+    }
+    /** Scrolls under the cursor from remote trackpad input */
+    fun remoteScroll(dx: Float, dy: Float): Boolean =
+        getCursorDrawerDelegate()?.remoteScroll(dx, dy) ?: false
 }
 
 /**
