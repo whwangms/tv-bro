@@ -1,7 +1,16 @@
 package com.phlox.tvwebbrowser.remote
 
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+
+/** Brief summary of an open TV browser tab for the phone tab switcher */
+data class RemoteTabInfo(
+    val index: Int,
+    val title: String,
+    val url: String,
+    val active: Boolean
+)
 
 /** Current TV browser state pushed to connected phone remotes */
 data class RemoteState(
@@ -14,7 +23,11 @@ data class RemoteState(
     val siteView: String = "desktop",
     /** mouse | touch */
     val pointerMode: String = "mouse",
-    val zoomPercent: Int = 100
+    val zoomPercent: Int = 100,
+    val hasMedia: Boolean = false,
+    val mediaPlaying: Boolean = false,
+    val mediaFullscreen: Boolean = false,
+    val tabs: List<RemoteTabInfo> = emptyList()
 )
 
 /** Commands sent from the phone H5 remote to the TV browser */
@@ -27,9 +40,12 @@ sealed class RemoteCommand {
     data object Up : RemoteCommand()
     data class Scroll(val dx: Float, val dy: Float) : RemoteCommand()
     data class OpenUrl(val url: String, val newTab: Boolean = false) : RemoteCommand()
-    data class InputText(val text: String, val submit: Boolean = false) : RemoteCommand()
+    data class InputText(val text: String, val submit: Boolean = false, val append: Boolean = false) : RemoteCommand()
     data class Key(val name: String) : RemoteCommand()
     data class Action(val name: String) : RemoteCommand()
+    data class Media(val cmd: String) : RemoteCommand()
+    data class SwitchTab(val index: Int) : RemoteCommand()
+    data class CloseTabAt(val index: Int) : RemoteCommand()
     data object Ping : RemoteCommand()
 }
 
@@ -66,8 +82,10 @@ object RemoteProtocol {
             }
             "input_text" -> {
                 val text = json.optString("text").take(MAX_TEXT_LENGTH)
-                if (text.isEmpty() && !json.optBoolean("submit", false)) null
-                else RemoteCommand.InputText(text, json.optBoolean("submit", false))
+                val submit = json.optBoolean("submit", false)
+                val append = json.optBoolean("append", false)
+                if (text.isEmpty() && !submit) null
+                else RemoteCommand.InputText(text, submit, append)
             }
             "key" -> {
                 val name = json.optString("k").trim().lowercase()
@@ -77,22 +95,50 @@ object RemoteProtocol {
                 val name = json.optString("a").trim().lowercase()
                 if (name.isEmpty()) null else RemoteCommand.Action(name)
             }
+            "media" -> {
+                val cmd = json.optString("cmd").trim().lowercase()
+                if (cmd.isEmpty()) null else RemoteCommand.Media(cmd)
+            }
+            "switch_tab" -> {
+                val idx = json.optInt("index", -1)
+                if (idx < 0) null else RemoteCommand.SwitchTab(idx)
+            }
+            "close_tab_at" -> {
+                val idx = json.optInt("index", -1)
+                if (idx < 0) null else RemoteCommand.CloseTabAt(idx)
+            }
             "ping" -> RemoteCommand.Ping
             else -> null
         }
     }
 
-    fun encodeState(state: RemoteState): String = JSONObject()
-        .put("t", "state")
-        .put("title", state.title)
-        .put("url", state.url)
-        .put("loading", state.loading)
-        .put("canGoBack", state.canGoBack)
-        .put("canGoForward", state.canGoForward)
-        .put("siteView", state.siteView)
-        .put("pointerMode", state.pointerMode)
-        .put("zoomPercent", state.zoomPercent)
-        .toString()
+    fun encodeState(state: RemoteState): String {
+        val tabsArr = JSONArray()
+        state.tabs.forEach { t ->
+            tabsArr.put(
+                JSONObject()
+                    .put("index", t.index)
+                    .put("title", t.title)
+                    .put("url", t.url)
+                    .put("active", t.active)
+            )
+        }
+        return JSONObject()
+            .put("t", "state")
+            .put("title", state.title)
+            .put("url", state.url)
+            .put("loading", state.loading)
+            .put("canGoBack", state.canGoBack)
+            .put("canGoForward", state.canGoForward)
+            .put("siteView", state.siteView)
+            .put("pointerMode", state.pointerMode)
+            .put("zoomPercent", state.zoomPercent)
+            .put("hasMedia", state.hasMedia)
+            .put("mediaPlaying", state.mediaPlaying)
+            .put("mediaFullscreen", state.mediaFullscreen)
+            .put("tabs", tabsArr)
+            .toString()
+    }
 
     fun encodePong(): String = """{"t":"pong"}"""
 

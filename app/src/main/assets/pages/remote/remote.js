@@ -3,22 +3,32 @@
 
   var hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
   var queryParams = new URLSearchParams(location.search);
-  var token = hashParams.get("k") || queryParams.get("k") || "";
+  var token = hashParams.get("k") || queryParams.get("k") || localStorage.getItem("desktv_token") || "";
+  if (token) {
+    try { localStorage.setItem("desktv_token", token); } catch (e) {}
+  }
 
   var statusDot = document.getElementById("statusDot");
   var statusText = document.getElementById("statusText");
+  var pageInfoBtn = document.getElementById("pageInfoBtn");
   var tvTitle = document.getElementById("tvTitle");
   var tvUrl = document.getElementById("tvUrl");
+  var mediaToggleBtn = document.getElementById("mediaToggleBtn");
+  var mediaBar = document.getElementById("mediaBar");
+  var mediaPlayBtn = document.getElementById("mediaPlayBtn");
   var reconnectBtn = document.getElementById("reconnectBtn");
   var urlForm = document.getElementById("urlForm");
   var urlInput = document.getElementById("urlInput");
   var openNewTabBtn = document.getElementById("openNewTabBtn");
   var textForm = document.getElementById("textForm");
   var textInput = document.getElementById("textInput");
+  var appendModeBtn = document.getElementById("appendModeBtn");
   var sendTextBtn = document.getElementById("sendTextBtn");
   var touchpad = document.getElementById("touchpad");
   var leftClickBtn = document.getElementById("leftClickBtn");
+  var dragLockBtn = document.getElementById("dragLockBtn");
   var rightClickBtn = document.getElementById("rightClickBtn");
+  var invertScrollBtn = document.getElementById("invertScrollBtn");
   var sensRange = document.getElementById("sensRange");
   var tabPad = document.getElementById("tabPad");
   var tabDpad = document.getElementById("tabDpad");
@@ -26,12 +36,71 @@
   var dpadSection = document.getElementById("dpadSection");
   var siteViewLabel = document.getElementById("siteViewLabel");
   var zoomLabel = document.getElementById("zoomLabel");
+  var tabsBtn = document.getElementById("tabsBtn");
+  var tabsCountLabel = document.getElementById("tabsCountLabel");
+  var tabsModal = document.getElementById("tabsModal");
+  var tabsList = document.getElementById("tabsList");
+  var modalNewTabBtn = document.getElementById("modalNewTabBtn");
+  var modalCloseBtn = document.getElementById("modalCloseBtn");
+  var urlSheet = document.getElementById("urlSheet");
+  var sheetUrlPreview = document.getElementById("sheetUrlPreview");
+  var urlSheetCloseBtn = document.getElementById("urlSheetCloseBtn");
+  var copyTvUrlBtn = document.getElementById("copyTvUrlBtn");
+  var openTvUrlPhoneBtn = document.getElementById("openTvUrlPhoneBtn");
   var toastEl = document.getElementById("toast");
+
+  var latestState = { title: "", url: "", tabs: [] };
+  var appendMode = localStorage.getItem("desktv_append") === "1";
+  var invertScroll = localStorage.getItem("desktv_invert_scroll") === "1";
+  var dragLocked = false;
 
   var savedSens = localStorage.getItem("desktv_sens");
   if (savedSens) sensRange.value = savedSens;
   sensRange.addEventListener("input", function () {
     localStorage.setItem("desktv_sens", sensRange.value);
+  });
+
+  function syncToggleButtons() {
+    appendModeBtn.textContent = appendMode ? "追加" : "替换";
+    appendModeBtn.classList.toggle("active-toggle", appendMode);
+    invertScrollBtn.textContent = invertScroll ? "滚轮反" : "滚轮正";
+    invertScrollBtn.classList.toggle("active-toggle", invertScroll);
+    dragLockBtn.classList.toggle("active-toggle", dragLocked);
+    touchpad.classList.toggle("dragging", dragLocked);
+  }
+  syncToggleButtons();
+
+  appendModeBtn.addEventListener("click", function () {
+    appendMode = !appendMode;
+    localStorage.setItem("desktv_append", appendMode ? "1" : "0");
+    syncToggleButtons();
+    showToast(appendMode ? "已切换为追加输入" : "已切换为替换输入");
+  });
+
+  invertScrollBtn.addEventListener("click", function () {
+    invertScroll = !invertScroll;
+    localStorage.setItem("desktv_invert_scroll", invertScroll ? "1" : "0");
+    syncToggleButtons();
+    showToast(invertScroll ? "滚轮已切换为反向（自然滚动）" : "滚轮已切换为正向");
+  });
+
+  dragLockBtn.addEventListener("click", function () {
+    if (!dragLocked) {
+      if (send({ t: "down" })) {
+        dragLocked = true;
+        syncToggleButtons();
+        showToast("拖拽已锁定：单指拖动，轻点释放");
+      }
+    } else {
+      dragLocked = false;
+      syncToggleButtons();
+      send({ t: "up" }, true);
+      showToast("已释放拖拽");
+    }
+  });
+
+  mediaToggleBtn.addEventListener("click", function () {
+    mediaBar.hidden = !mediaBar.hidden;
   });
 
   var toastTimer = null;
@@ -72,7 +141,7 @@
       showToast("请重新扫描电视上的二维码");
       return;
     }
-    setStatus("connecting", "连接中...");
+    setStatus("connecting", "连接中");
     try {
       ws = new WebSocket(wsUrl());
     } catch (e) {
@@ -89,23 +158,31 @@
       try {
         var data = JSON.parse(ev.data);
         if (data.t === "state") {
+          latestState = data;
           tvTitle.textContent = data.title || "DeskTV Browser";
           tvUrl.textContent = data.url || "--";
           siteViewLabel.textContent = viewText(data.siteView);
           zoomLabel.textContent = (data.zoomPercent || 100) + "%";
+          var count = Array.isArray(data.tabs) ? data.tabs.length : 1;
+          tabsCountLabel.textContent = "标签(" + count + ")";
+          mediaToggleBtn.classList.toggle("highlight", !!data.hasMedia);
+          mediaPlayBtn.textContent = data.mediaPlaying ? "⏸ 暂停" : "▶ 播放";
+          if (!tabsModal.hidden) renderTabsList();
         } else if (data.t === "ack" && data.msg) {
           showToast(data.msg);
         }
-      } catch (e) {
-        // ignore malformed message
-      }
+      } catch (e) {}
     };
 
     ws.onclose = function (ev) {
       stopPing();
       ws = null;
+      if (dragLocked) {
+        dragLocked = false;
+        syncToggleButtons();
+      }
       if (ev.code === 4001) {
-        setStatus("offline", "密钥已更新");
+        setStatus("offline", "密钥失效");
         showToast("电视已刷新密钥，请重新扫码");
         return;
       }
@@ -114,7 +191,7 @@
     };
 
     ws.onerror = function () {
-      setStatus("offline", "连接错误");
+      setStatus("offline", "连接错");
     };
   }
 
@@ -172,6 +249,120 @@
     connect();
   });
 
+  // 顶部当前电视网址复制 / 手机打开
+  pageInfoBtn.addEventListener("click", function () {
+    if (!latestState.url || latestState.url === "--") {
+      showToast("当前无可复制网址");
+      return;
+    }
+    sheetUrlPreview.textContent = latestState.url;
+    urlSheet.hidden = false;
+  });
+  urlSheetCloseBtn.addEventListener("click", function () {
+    urlSheet.hidden = true;
+  });
+  urlSheet.addEventListener("click", function (e) {
+    if (e.target === urlSheet) urlSheet.hidden = true;
+  });
+  copyTvUrlBtn.addEventListener("click", function () {
+    var u = latestState.url || "";
+    if (!u) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(u).then(function () {
+        showToast("已复制电视网址");
+      }, function () {
+        fallbackCopy(u);
+      });
+    } else {
+      fallbackCopy(u);
+    }
+    urlSheet.hidden = true;
+  });
+  function fallbackCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand("copy");
+      showToast("已复制电视网址");
+    } catch (e) {
+      showToast("复制失败，请手动复制");
+    }
+    document.body.removeChild(ta);
+  }
+  openTvUrlPhoneBtn.addEventListener("click", function () {
+    var u = latestState.url || "";
+    if (u && /^https?:\/\//i.test(u)) {
+      window.open(u, "_blank", "noopener,noreferrer");
+    } else {
+      showToast("仅支持打开 http/https 链接");
+    }
+    urlSheet.hidden = true;
+  });
+
+  // 多标签页切换抽屉
+  function renderTabsList() {
+    tabsList.innerHTML = "";
+    var list = Array.isArray(latestState.tabs) ? latestState.tabs : [];
+    if (list.length === 0) {
+      var empty = document.createElement("div");
+      empty.className = "tab-url";
+      empty.textContent = "暂无标签页";
+      tabsList.appendChild(empty);
+      return;
+    }
+    list.forEach(function (tab) {
+      var item = document.createElement("div");
+      item.className = "tab-item" + (tab.active ? " active" : "");
+
+      var main = document.createElement("div");
+      main.className = "tab-main";
+      var t = document.createElement("div");
+      t.className = "tab-title";
+      t.textContent = (tab.active ? "● " : "") + (tab.title || "新标签页");
+      var u = document.createElement("div");
+      u.className = "tab-url";
+      u.textContent = tab.url || "";
+      main.appendChild(t);
+      main.appendChild(u);
+      main.addEventListener("click", function () {
+        send({ t: "switch_tab", index: tab.index });
+        tabsModal.hidden = true;
+      });
+
+      var closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "tab-close";
+      closeBtn.textContent = "×";
+      closeBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        send({ t: "close_tab_at", index: tab.index });
+      });
+
+      item.appendChild(main);
+      item.appendChild(closeBtn);
+      tabsList.appendChild(item);
+    });
+  }
+
+  tabsBtn.addEventListener("click", function () {
+    renderTabsList();
+    tabsModal.hidden = false;
+  });
+  modalCloseBtn.addEventListener("click", function () {
+    tabsModal.hidden = true;
+  });
+  tabsModal.addEventListener("click", function (e) {
+    if (e.target === tabsModal) tabsModal.hidden = true;
+  });
+  modalNewTabBtn.addEventListener("click", function () {
+    send({ t: "action", a: "new_tab" });
+    tabsModal.hidden = true;
+  });
+
   // 模式切换
   tabPad.addEventListener("click", function () {
     tabPad.classList.add("active");
@@ -207,8 +398,8 @@
   function submitText(withEnter) {
     var val = textInput.value;
     if (!val && !withEnter) return;
-    if (send({ t: "input_text", text: val, submit: !!withEnter })) {
-      showToast(withEnter ? "已输入并回车" : "已输入文字");
+    if (send({ t: "input_text", text: val, submit: !!withEnter, append: appendMode })) {
+      showToast(withEnter ? "已输入并回车" : (appendMode ? "已追加文字" : "已输入文字"));
       textInput.value = "";
       textInput.blur();
     }
@@ -221,7 +412,7 @@
     submitText(false);
   });
 
-  // 快捷键与按钮
+  // 快捷键、媒体键与按钮
   document.querySelectorAll("[data-key]").forEach(function (el) {
     el.addEventListener("click", function () {
       send({ t: "key", k: el.getAttribute("data-key") });
@@ -232,6 +423,11 @@
       send({ t: "action", a: el.getAttribute("data-action") });
     });
   });
+  document.querySelectorAll("[data-media]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      send({ t: "media", cmd: el.getAttribute("data-media") });
+    });
+  });
   leftClickBtn.addEventListener("click", function () {
     send({ t: "click" });
   });
@@ -239,13 +435,13 @@
     send({ t: "rclick" });
   });
 
-  // 触控板手势引擎（支持单指移动/点击/双击/双击按住拖拽、双指滚动/双指右键）
+  // 触控板手势引擎（非线性加速度曲线 + 拖拽锁定 + 双指滚轮/右键）
   var activeTouches = new Map();
   var gestureStartTime = 0;
   var totalMoved = 0;
   var maxTouchCount = 0;
   var lastTapTime = 0;
-  var isDragging = false;
+  var isDoubleTapDragging = false;
   var lastSingleX = 0;
   var lastSingleY = 0;
   var lastMidX = 0;
@@ -257,19 +453,29 @@
   var pendingScrollY = 0;
   var rafScheduled = false;
 
+  function accelGain(dx, dy) {
+    var speed = Math.hypot(dx, dy);
+    // 慢速微调（<= 3px）降到 0.65x 方便对准小按钮；快速甩动最高加速到 2.6x 一把跨屏
+    if (speed <= 3) return 0.65;
+    if (speed <= 14) return 0.65 + (speed - 3) * (0.75 / 11);
+    return Math.min(2.6, 1.4 + (speed - 14) * 0.06);
+  }
+
   function flushMotion() {
     rafScheduled = false;
-    var sens = parseFloat(sensRange.value) || 1.8;
+    var sens = parseFloat(sensRange.value) || 1.6;
     if (pendingMoveX !== 0 || pendingMoveY !== 0) {
-      var mx = Math.round(pendingMoveX * sens * 10) / 10;
-      var my = Math.round(pendingMoveY * sens * 10) / 10;
+      var gain = accelGain(pendingMoveX, pendingMoveY);
+      var mx = Math.round(pendingMoveX * sens * gain * 10) / 10;
+      var my = Math.round(pendingMoveY * sens * gain * 10) / 10;
       pendingMoveX = 0;
       pendingMoveY = 0;
       if (mx !== 0 || my !== 0) send({ t: "move", dx: mx, dy: my }, true);
     }
     if (pendingScrollX !== 0 || pendingScrollY !== 0) {
-      var sx = Math.round(-pendingScrollX * 2.2 * 10) / 10;
-      var sy = Math.round(-pendingScrollY * 2.2 * 10) / 10;
+      var dir = invertScroll ? 1 : -1;
+      var sx = Math.round(pendingScrollX * dir * 2.3 * 10) / 10;
+      var sy = Math.round(pendingScrollY * dir * 2.3 * 10) / 10;
       pendingScrollX = 0;
       pendingScrollY = 0;
       if (sx !== 0 || sy !== 0) send({ t: "scroll", dx: sx, dy: sy }, true);
@@ -311,15 +517,14 @@
       var single = e.touches[0];
       lastSingleX = single.clientX;
       lastSingleY = single.clientY;
-      // 双击并按住 -> 进入拖拽模式
-      if (now - lastTapTime < 260 && !isDragging) {
-        isDragging = true;
-        send({ t: "down" });
+      if (!dragLocked && now - lastTapTime < 260 && !isDoubleTapDragging) {
+        isDoubleTapDragging = true;
+        send({ t: "down" }, true);
       }
     } else if (e.touches.length >= 2) {
-      if (isDragging) {
-        isDragging = false;
-        send({ t: "up" });
+      if (isDoubleTapDragging) {
+        isDoubleTapDragging = false;
+        send({ t: "up" }, true);
       }
       var mid = getMidpoint(e.touches);
       lastMidX = mid.x;
@@ -365,13 +570,20 @@
       flushMotion();
       touchpad.classList.remove("active");
       var duration = Date.now() - gestureStartTime;
-      if (isDragging) {
-        isDragging = false;
-        send({ t: "up" });
+      if (isDoubleTapDragging) {
+        isDoubleTapDragging = false;
+        send({ t: "up" }, true);
         lastTapTime = 0;
         return;
       }
       if (duration < 260 && totalMoved < 12) {
+        if (dragLocked) {
+          dragLocked = false;
+          syncToggleButtons();
+          send({ t: "up" }, true);
+          lastTapTime = 0;
+          return;
+        }
         if (maxTouchCount === 1) {
           send({ t: "click" });
           lastTapTime = Date.now();

@@ -38,23 +38,23 @@ html, body {
   max-width: 600px;
   margin: 0 auto;
   padding: env(safe-area-inset-top, 8px) 10px env(safe-area-inset-bottom, 8px);
-  gap: 8px;
+  gap: 7px;
 }
 
 .topbar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 8px 10px;
+  padding: 7px 9px;
 }
 
 .status-wrap {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-shrink: 0;
 }
 
@@ -76,6 +76,16 @@ html, body {
 .page-info {
   flex: 1;
   min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  padding: 2px 4px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.page-info:active {
+  background: var(--surface-2);
 }
 
 .tv-title {
@@ -101,8 +111,29 @@ html, body {
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text);
-  font-size: 17px;
+  font-size: 16px;
   flex-shrink: 0;
+  cursor: pointer;
+}
+.icon-btn.highlight {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.45);
+}
+
+.media-bar {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr 1fr 1fr;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px;
+}
+
+.media-btn {
+  height: 34px;
+  padding: 0 6px;
+  font-size: 12px;
 }
 
 .input-bar {
@@ -113,8 +144,8 @@ html, body {
 .input-bar input {
   flex: 1;
   min-width: 0;
-  height: 38px;
-  padding: 0 11px;
+  height: 36px;
+  padding: 0 10px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -127,8 +158,8 @@ html, body {
 }
 
 .btn {
-  height: 38px;
-  padding: 0 12px;
+  height: 36px;
+  padding: 0 11px;
   border-radius: 10px;
   border: 1px solid transparent;
   font-size: 13px;
@@ -142,6 +173,12 @@ html, body {
 .btn.primary { background: var(--accent); color: #fff; }
 .btn.primary:active { background: var(--accent-press); }
 .btn.secondary { border-color: var(--border); }
+.btn.small { padding: 0 9px; font-size: 12px; }
+.btn.active-toggle {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
 
 .mode-tabs {
   display: grid;
@@ -154,7 +191,7 @@ html, body {
 }
 
 .mode-tab {
-  height: 32px;
+  height: 30px;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -172,12 +209,12 @@ html, body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .touchpad {
   flex: 1;
-  min-height: 180px;
+  min-height: 165px;
   border-radius: 16px;
   border: 1px solid var(--border);
   background:
@@ -196,6 +233,10 @@ html, body {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.35);
 }
+.touchpad.dragging {
+  border-color: var(--warn);
+  box-shadow: inset 0 0 0 2px rgba(245, 158, 11, 0.45);
+}
 
 .pad-hint {
   pointer-events: none;
@@ -210,47 +251,45 @@ html, body {
 .pad-controls {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .pad-btn {
   flex: 1;
-  height: 40px;
+  height: 38px;
   background: var(--surface);
   border-color: var(--border);
+  padding: 0 6px;
 }
 
 .sens-wrap {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--muted);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 0 10px;
-  height: 40px;
+  padding: 0 8px;
+  height: 38px;
 }
 .sens-wrap input[type="range"] {
-  width: 76px;
+  width: 66px;
   accent-color: var(--accent);
 }
 
 .dpad-section {
   justify-content: center;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
-  padding: 16px;
+  padding: 14px;
 }
 
 .dpad-grid {
   display: grid;
-  grid-template-columns: repeat(3, 72px);
-  grid-template-rows: repeat(3, 72px);
+  grid-template-columns: repeat(3, 68px);
+  grid-template-rows: repeat(3, 68px);
   gap: 10px;
 }
 
@@ -259,7 +298,7 @@ html, body {
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text);
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 600;
 }
 .dpad-btn:active {
@@ -270,7 +309,7 @@ html, body {
   border-radius: 50%;
   background: var(--accent);
   color: #fff;
-  font-size: 18px;
+  font-size: 17px;
 }
 
 .dpad-extras {
@@ -291,9 +330,10 @@ html, body {
   background: var(--surface);
   color: var(--text);
   border-radius: 10px;
-  padding: 7px 4px;
+  padding: 6px 4px;
   font-size: 15px;
   line-height: 1.15;
+  cursor: pointer;
 }
 .tool-btn span {
   font-size: 11px;
@@ -302,6 +342,109 @@ html, body {
 .tool-btn:active {
   background: var(--surface-2);
   border-color: var(--accent);
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.62);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 20;
+}
+
+.modal-sheet {
+  width: 100%;
+  max-width: 600px;
+  max-height: 70dvh;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-radius: 16px 16px 0 0;
+  padding: 14px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.tabs-list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tab-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.tab-item.active {
+  border-color: var(--accent);
+}
+
+.tab-main {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.tab-title {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab-url {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.sheet-url {
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  word-break: break-all;
+}
+
+.sheet-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 
 .toast {
@@ -316,5 +459,5 @@ html, body {
   border-radius: 999px;
   font-size: 12px;
   pointer-events: none;
-  z-index: 10;
+  z-index: 30;
 }

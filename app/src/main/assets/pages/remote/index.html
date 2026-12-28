@@ -4,27 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0e1116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DeskTV">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
 <title>DeskTV 遥控台</title>
 <link rel="stylesheet" href="remote.css">
 </head>
 <body>
 <div class="app">
-  <!-- 顶部连接状态与当前电视页面 -->
+  <!-- 顶部连接状态与当前电视页面（点击可复制/打开当前电视网址） -->
   <header class="topbar">
     <div class="status-wrap">
       <span id="statusDot" class="dot offline"></span>
-      <span id="statusText" class="status-text">连接中...</span>
+      <span id="statusText" class="status-text">连接中</span>
     </div>
-    <div class="page-info">
+    <button id="pageInfoBtn" class="page-info" type="button" title="点击复制或在手机打开当前电视网址">
       <div id="tvTitle" class="tv-title">DeskTV Browser</div>
       <div id="tvUrl" class="tv-url">--</div>
-    </div>
+    </button>
+    <button id="mediaToggleBtn" class="icon-btn" type="button" title="视频播放控制">🎬</button>
     <button id="reconnectBtn" class="icon-btn" type="button" title="重新连接">↻</button>
   </header>
 
+  <!-- 视频播放快捷条（检测到网页视频时自动高亮，也可手动展开） -->
+  <div id="mediaBar" class="media-bar" hidden>
+    <button class="btn media-btn" data-media="rewind" type="button">⏪ 10s</button>
+    <button id="mediaPlayBtn" class="btn primary media-btn" data-media="play_pause" type="button">⏯ 播放/暂停</button>
+    <button class="btn media-btn" data-media="forward" type="button">10s ⏩</button>
+    <button class="btn media-btn" data-media="toggle_fullscreen" type="button">⛶ 全屏</button>
+  </div>
+
   <!-- 远程发送网址 -->
   <form id="urlForm" class="input-bar">
-    <input id="urlInput" type="text" inputmode="url" placeholder="粘贴或输入网址 / 搜索词..." autocomplete="off" autocapitalize="off">
+    <input id="urlInput" type="text" inputmode="url" placeholder="粘贴网址或输入搜索词..." autocomplete="off" autocapitalize="off">
     <button class="btn primary" type="submit">打开</button>
     <button id="openNewTabBtn" class="btn secondary" type="button" title="在新标签页打开">+标签</button>
   </form>
@@ -39,17 +54,18 @@
   <section id="padSection" class="panel pad-section">
     <div id="touchpad" class="touchpad" aria-label="触控板">
       <div class="pad-hint">
-        <p>单指滑动：移动光标 · 轻点：左键</p>
+        <p>单指慢滑精调 / 快甩跨屏 · 轻点：左键</p>
         <p>双指滑动：滚轮 · 双指轻点：右键</p>
-        <p>双击按住拖动：拖拽进度条 / 选文字</p>
+        <p>点亮下方「拖拽」可单指拖进度条 / 选文字</p>
       </div>
     </div>
     <div class="pad-controls">
       <button id="leftClickBtn" class="btn pad-btn" type="button">左键</button>
+      <button id="dragLockBtn" class="btn pad-btn" type="button">拖拽</button>
       <button id="rightClickBtn" class="btn pad-btn" type="button">右键</button>
-      <label class="sens-wrap">
-        <span>灵敏度</span>
-        <input id="sensRange" type="range" min="0.8" max="3.5" step="0.1" value="1.8">
+      <button id="invertScrollBtn" class="btn pad-btn small" type="button" title="反转双指滚轮方向">滚轮正</button>
+      <label class="sens-wrap" title="指针灵敏度">
+        <input id="sensRange" type="range" min="0.8" max="3.2" step="0.1" value="1.6">
       </label>
     </div>
   </section>
@@ -75,11 +91,12 @@
     </div>
   </section>
 
-  <!-- 网页内输入框文字推送（调用手机中文输入法） -->
+  <!-- 网页内输入框文字推送（支持 Shadow DOM 与追加/替换） -->
   <form id="textForm" class="input-bar text-bar">
-    <input id="textInput" type="text" placeholder="输入文字到电视网页当前输入框..." autocomplete="off">
+    <button id="appendModeBtn" class="btn secondary small" type="button" title="切换替换或追加输入">替换</button>
+    <input id="textInput" type="text" placeholder="输入文字到电视网页输入框..." autocomplete="off">
     <button class="btn secondary" type="button" id="sendTextBtn">输入</button>
-    <button class="btn primary" type="submit">输入+回车</button>
+    <button class="btn primary" type="submit">回车</button>
   </form>
 
   <!-- 底部浏览器快捷操作 -->
@@ -90,10 +107,40 @@
     <button class="tool-btn" id="siteViewBtn" data-action="cycle_site_view" type="button">🖥<br><span id="siteViewLabel">桌面</span></button>
     <button class="tool-btn" data-action="zoom_out" type="button">A-<br><span id="zoomLabel">100%</span></button>
     <button class="tool-btn" data-action="zoom_in" type="button">A+<br><span>放大</span></button>
-    <button class="tool-btn" data-action="new_tab" type="button">＋<br><span>新标签</span></button>
-    <button class="tool-btn" data-action="close_tab" type="button">×<br><span>关标签</span></button>
+    <button class="tool-btn" id="tabsBtn" type="button">📑<br><span id="tabsCountLabel">标签(1)</span></button>
+    <button class="tool-btn" data-action="toggle_bar" type="button">☰<br><span>电视栏</span></button>
   </footer>
 </div>
+
+<!-- 多标签页切换抽屉 -->
+<div id="tabsModal" class="modal-backdrop" hidden>
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <strong>电视标签页</strong>
+      <div class="modal-actions">
+        <button id="modalNewTabBtn" class="btn primary small" type="button">+ 新建</button>
+        <button id="modalCloseBtn" class="btn secondary small" type="button">关闭</button>
+      </div>
+    </div>
+    <div id="tabsList" class="tabs-list"></div>
+  </div>
+</div>
+
+<!-- 当前电视网址操作抽屉 -->
+<div id="urlSheet" class="modal-backdrop" hidden>
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <strong>当前电视页面</strong>
+      <button id="urlSheetCloseBtn" class="btn secondary small" type="button">关闭</button>
+    </div>
+    <div id="sheetUrlPreview" class="sheet-url"></div>
+    <div class="sheet-actions">
+      <button id="copyTvUrlBtn" class="btn secondary" type="button">复制链接</button>
+      <button id="openTvUrlPhoneBtn" class="btn primary" type="button">在手机打开</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast" hidden></div>
 <script src="remote.js"></script>
 </body>

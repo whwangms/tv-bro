@@ -36,8 +36,20 @@ class RemoteProtocolTest {
             RemoteProtocol.parse("""{"t":"open_url","url":"https://example.com","newTab":true}""")
         )
         assertEquals(
-            RemoteCommand.InputText("你好世界", submit = true),
-            RemoteProtocol.parse("""{"t":"input_text","text":"你好世界","submit":true}""")
+            RemoteCommand.InputText("你好世界", submit = true, append = true),
+            RemoteProtocol.parse("""{"t":"input_text","text":"你好世界","submit":true,"append":true}""")
+        )
+        assertEquals(
+            RemoteCommand.Media("play_pause"),
+            RemoteProtocol.parse("""{"t":"media","cmd":"PLAY_PAUSE"}""")
+        )
+        assertEquals(
+            RemoteCommand.SwitchTab(2),
+            RemoteProtocol.parse("""{"t":"switch_tab","index":2}""")
+        )
+        assertEquals(
+            RemoteCommand.CloseTabAt(1),
+            RemoteProtocol.parse("""{"t":"close_tab_at","index":1}""")
         )
         assertEquals(
             RemoteCommand.Key("back"),
@@ -68,13 +80,18 @@ class RemoteProtocolTest {
                 canGoForward = false,
                 siteView = "desktop",
                 pointerMode = "mouse",
-                zoomPercent = 125
+                zoomPercent = 125,
+                hasMedia = true,
+                mediaPlaying = true,
+                tabs = listOf(RemoteTabInfo(0, "Example", "https://example.com", active = true))
             )
         )
         assertTrue(encoded.contains(""""t":"state""""))
         assertTrue(encoded.contains(""""siteView":"desktop""""))
         assertTrue(encoded.contains(""""pointerMode":"mouse""""))
         assertTrue(encoded.contains(""""zoomPercent":125"""))
+        assertTrue(encoded.contains(""""hasMedia":true"""))
+        assertTrue(encoded.contains(""""tabs":[{"index":0"""))
     }
 
     @Test
@@ -86,9 +103,11 @@ class RemoteProtocolTest {
 
     @Test
     fun textInjectorEscapesQuotesAndIncludesSubmit() {
-        val script = RemoteTextInjector.buildInjectScript("hello \"tv\" 'world'", submit = true)
+        val script = RemoteTextInjector.buildInjectScript("hello \"tv\" 'world'", submit = true, append = true)
         assertNotNull(script)
         assertTrue(script.contains("var submit = true;"))
+        assertTrue(script.contains("var append = true;"))
+        assertTrue(script.contains("shadowRoot"))
         assertTrue(script.contains("hello \\\"tv\\\""))
     }
 }

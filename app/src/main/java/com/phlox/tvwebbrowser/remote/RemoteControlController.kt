@@ -3,11 +3,14 @@ package com.phlox.tvwebbrowser.remote
 import android.app.Activity
 import android.content.Context
 import android.view.KeyEvent
+import android.view.inputmethod.InputMethodManager
 import com.phlox.tvwebbrowser.Config
 import com.phlox.tvwebbrowser.browser.BrowserController
 import com.phlox.tvwebbrowser.browser.UrlInputResolver
+import com.phlox.tvwebbrowser.webengine.PageZoom
 import com.phlox.tvwebbrowser.webengine.SiteView
-import com.phlox.tvwebbrowser.webengine.pageZoom
+import com.phlox.tvwebbrowser.webengine.WebEngineFactory
+import com.phlox.tvwebbrowser.webengine.mediaPlayback
 import com.phlox.tvwebbrowser.webengine.siteView
 import com.phlox.tvwebbrowser.webengine.virtualCursor
 import com.phlox.tvwebbrowser.widgets.cursor.PointerMode
@@ -21,7 +24,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Owns the lifecycle of [RemoteControlServer] inside [TvShell] and routes incoming
- * phone commands to [BrowserController], the active [VirtualCursorSupport], and the WebView.
+ * phone commands to [BrowserController], the active [VirtualCursorSupport], media playback, and the WebView.
  */
 class RemoteControlController(
     private val activity: Activity,
@@ -52,8 +55,6 @@ class RemoteControlController(
     private val _clientCount = MutableStateFlow(0)
     val clientCount: StateFlow<Int> = _clientCount
 
-    private var lastZoomPercent = 100
-
     init {
         scope.launch {
             controller.currentTabState.collect {
@@ -68,6 +69,8 @@ class RemoteControlController(
                 "/", "/index.html" -> "pages/remote/index.html" to "text/html; charset=utf-8"
                 "/remote.css" -> "pages/remote/remote.css" to "text/css; charset=utf-8"
                 "/remote.js" -> "pages/remote/remote.js" to "application/javascript; charset=utf-8"
+                "/manifest.json" -> "pages/remote/manifest.json" to "application/manifest+json; charset=utf-8"
+                "/icon.svg" -> "pages/remote/icon.svg" to "image/svg+xml"
                 else -> return null
             }
             return try {
@@ -143,15 +146,23 @@ class RemoteControlController(
     private fun buildState(): RemoteState {
         val tabState = controller.currentTabState.value
         val tab = controller.currentTab.value
-        val view = tab?.let {
-            if (it.isWebEngineCreated) it.webEngine.siteView?.view else null
-        } ?: controller.defaultSiteViewOf(tabState.host)
-        val pointer = tab?.let {
-            if (it.isWebEngineCreated) it.webEngine.virtualCursor?.getCursorDrawerDelegate()?.pointerMode else null
-        } ?: config.cursorPointer.pointerModeOf(view)
-        val zoom = tab?.let {
-            if (it.isWebEngineCreated) it.webEngine.pageZoom?.let { lastZoomPercent } else null
-        } ?: 100
+        val engine = if (tab != null && tab.isWebEngineCreated) tab.webEngine else null
+        val view = engine?.siteView?.view ?: controller.defaultSiteViewOf(tabState.host)
+        val pointer = engine?.virtualCursor?.getCursorDrawerDelegate()?.pointerMode
+            ?: config.cursorPointer.pointerModeOf(view)
+        val zoom = tabState.url.takeIf { it.isNotEmpty() }
+            ?.let { WebEngineFactory.pageZooms?.zoomOf(it) }
+            ?: PageZoom.DEFAULT
+        val media = engine?.mediaPlayback?.mediaState?.value
+
+        val tabs = controller.tabsStates.mapIndexed { idx, t ->
+            RemoteTabInfo(
+                index = idx,
+                title = t.title.ifBlank { t.url.ifBlank { "新标签页" } },
+                url = t.url,
+                active = (t == tab)
+            )
+        }
 
         return RemoteState(
             title = tabState.title,
@@ -161,7 +172,11 @@ class RemoteControlController(
             canGoForward = tabState.canGoForward,
             siteView = view.name.lowercase(),
             pointerMode = if (pointer == PointerMode.MOUSE) "mouse" else "touch",
-            zoomPercent = zoom
+            zoomPercent = zoom,
+            hasMedia = media != null,
+            mediaPlaying = media?.playing == true,
+            mediaFullscreen = media?.fullscreen == true,
+            tabs = tabs
         )
     }
 
@@ -195,8 +210,9 @@ class RemoteControlController(
             }
             is RemoteCommand.InputText -> {
                 if (engine != null) {
-                    val script = RemoteTextInjector.buildInjectScript(command.text, command.submit)
+                    val script = RemoteTextInjector.buildInjectScript(command.text, command.submit, command.append)
                     engine.evaluateJavascript(script)
+                    hideTvSoftKeyboard()
                     reply(RemoteProtocol.encodeAck("input_text", true))
                 } else {
                     reply(RemoteProtocol.encodeAck("input_text", false, "当前无打开网页"))
@@ -204,7 +220,72 @@ class RemoteControlController(
             }
             is RemoteCommand.Key -> dispatchKey(command.name)
             is RemoteCommand.Action -> handleAction(command.name, reply)
+            is RemoteCommand.Media -> handleMedia(command.cmd, reply)
+            is RemoteCommand.SwitchTab -> {
+                val target = controller.tabsStates.getOrNull(command.index)
+                if (target != null) {
+                    controller.changeTab(target)
+                    callbacks.hideBar()
+                    pushState()
+                    reply(RemoteProtocol.encodeAck("switch_tab", true))
+                }
+            }
+            is RemoteCommand.CloseTabAt -> {
+                val target = controller.tabsStates.getOrNull(command.index)
+                if (target != null) {
+                    controller.closeTab(target)
+                    pushState()
+                    reply(RemoteProtocol.encodeAck("close_tab_at", true))
+                }
+            }
             RemoteCommand.Ping -> reply(RemoteProtocol.encodePong())
+        }
+    }
+
+    private fun hideTvSoftKeyboard() {
+        val view = activity.currentFocus ?: activity.window?.decorView ?: return
+        val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return
+        imm.hideSoftInputFromWindow(view.windowToken, 0)
+    }
+
+    private fun handleMedia(cmd: String, reply: (String) -> Unit) {
+        val tab = controller.currentTab.value
+        val engine = if (tab != null && tab.isWebEngineCreated) tab.webEngine else null
+        val playback = engine?.mediaPlayback
+        when (cmd) {
+            "play_pause" -> {
+                val state = playback?.mediaState?.value
+                if (playback != null && state != null) {
+                    if (state.playing) playback.pausePlayback() else playback.resumePlayback()
+                } else {
+                    dispatchKeyCode(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                }
+                pushState()
+            }
+            "rewind" -> {
+                if (playback != null && playback.mediaState.value != null) {
+                    playback.seekBy(-10.0)
+                } else {
+                    dispatchKeyCode(KeyEvent.KEYCODE_MEDIA_REWIND)
+                }
+            }
+            "forward" -> {
+                if (playback != null && playback.mediaState.value != null) {
+                    playback.seekBy(10.0)
+                } else {
+                    dispatchKeyCode(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
+                }
+            }
+            "toggle_fullscreen" -> {
+                if (playback?.mediaState?.value?.fullscreen == true) {
+                    callbacks.onNavigateBack()
+                } else if (engine != null) {
+                    engine.evaluateJavascript(
+                        "(function(){var v=document.querySelector('video');if(v&&v.requestFullscreen){v.requestFullscreen();}})();"
+                    )
+                }
+                reply(RemoteProtocol.encodeAck("media", true))
+            }
         }
     }
 
@@ -226,6 +307,10 @@ class RemoteControlController(
             "backspace", "del" -> KeyEvent.KEYCODE_DEL
             else -> return
         }
+        dispatchKeyCode(keyCode)
+    }
+
+    private fun dispatchKeyCode(keyCode: Int) {
         activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
         val holdMs = when (keyCode) {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
@@ -249,18 +334,22 @@ class RemoteControlController(
             "forward" -> controller.goForward()
             "reload" -> controller.reload()
             "toggle_bar" -> callbacks.toggleBar()
-            "new_tab" -> controller.openInNewTabAfterCurrent(Config.HOME_URL_ALIAS, navigateImmediately = true)
-            "close_tab" -> if (tab != null) controller.closeTab(tab)
+            "new_tab" -> {
+                controller.openInNewTabAfterCurrent(Config.HOME_URL_ALIAS, navigateImmediately = true)
+                pushState()
+            }
+            "close_tab" -> if (tab != null) {
+                controller.closeTab(tab)
+                pushState()
+            }
             "zoom_in" -> if (tab != null) {
                 controller.zoomIn(tab) { z ->
-                    lastZoomPercent = z
                     callbacks.showToast("缩放 $z%")
                     pushState()
                 }
             }
             "zoom_out" -> if (tab != null) {
                 controller.zoomOut(tab) { z ->
-                    lastZoomPercent = z
                     callbacks.showToast("缩放 $z%")
                     pushState()
                 }

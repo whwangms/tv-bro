@@ -66,9 +66,9 @@ data class BarLayout(
         val DEFAULT = BarLayout(
             closeButton = true,
             start = listOf(NAVIGATE_BACK, NAVIGATE_FORWARD, REFRESH_PAGE),
-            end = listOf(PAGE_VIDEOS, BOOKMARKS, DOWNLOADS, INCOGNITO),
+            end = listOf(REMOTE_CONTROL, PAGE_VIDEOS, BOOKMARKS, DOWNLOADS, INCOGNITO),
             //the rows of older versions; the other actions are offered by the editor (not shown by default)
-            menu = listOf(FIND_IN_PAGE, HISTORY, REMOTE_CONTROL, SEND_TO_TV, SETTINGS, SWITCH_PROFILE)
+            menu = listOf(FIND_IN_PAGE, HISTORY, SEND_TO_TV, SETTINGS, SWITCH_PROFILE)
         )
 
         /**
