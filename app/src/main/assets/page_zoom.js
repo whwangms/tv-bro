@@ -20,9 +20,9 @@ function tvBroPageZoom(settings) {
     }
 
     // the width of the layout of a page without a meta viewport (both engines)
-    const DEFAULT_WIDTH = 980;
-    // screens at least this wide get no desktop width
-    const DESKTOP_SCREEN_WIDTH = 960;
+    const DEFAULT_WIDTH = 1280;
+    // screens at least this wide get no desktop width (1080p TVs are 960 CSS px wide and need desktopWidth)
+    const DESKTOP_SCREEN_WIDTH = 1280;
     let zoom = 100;
     let desktopWidth = 0;
     // the content the page gave each of its metas, and the content this script wrote there

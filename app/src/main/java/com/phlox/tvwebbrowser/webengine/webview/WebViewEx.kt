@@ -123,6 +123,7 @@ open class WebViewEx(context: Context, val callback: Callback, val jsInterface: 
     private val uiHandler = Handler(Looper.getMainLooper())
     private val config = AppContext.provideConfig()
     private val siteViewUserAgent = SiteViewUserAgent(this)
+    private val desktopEnv = WebViewDesktopEnv(this)
     private val pageZoom = WebViewPageZoom(this)
     private val mediaControls = WebViewMediaControls(this, WebViewProfiles.cookieManager(profile), { callback.onMediaStateChanged(it) },
         { callback.onPageVideosChanged(it) }, { callback.onMediaVideoChanged(it) })
@@ -225,6 +226,11 @@ open class WebViewEx(context: Context, val callback: Callback, val jsInterface: 
             //as Chrome: images and media of http on https pages are upgraded to https (or shown), scripts and frames
             //stay blocked; the default of apps that target Android 5+ (MIXED_CONTENT_NEVER_ALLOW) blocks them all
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+
+            // Do not leak app package name in X-Requested-With header (triggers anti-bot / WAF blocks)
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
+                WebSettingsCompat.setRequestedWithHeaderOriginAllowList(this, emptySet())
+            }
 
             domStorageEnabled = true
             if (config.webEngineDebug) {
@@ -711,6 +717,7 @@ open class WebViewEx(context: Context, val callback: Callback, val jsInterface: 
      */
     fun setSiteView(view: SiteView, userAgent: String?) {
         siteViewUserAgent.apply(view, userAgent)
+        desktopEnv.desktopMode = (view == SiteView.DESKTOP)
         pageZoom.wideView = view.wide
     }
 

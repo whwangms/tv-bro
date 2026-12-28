@@ -57,8 +57,8 @@ internal class SiteViewUserAgent(private val webView: WebView) {
     private fun desktopMetadata(system: UserAgentMetadata): UserAgentMetadata {
         val builder = UserAgentMetadata.Builder(system)
             .setBrandVersionList(DesktopUserAgent.brands(system.brandVersionList))
-            .setPlatform("Linux")
-            .setPlatformVersion("")
+            .setPlatform("Windows")
+            .setPlatformVersion("15.0.0")
             .setModel("")
             .setArchitecture("x86")
             .setBitness(64)
@@ -139,7 +139,7 @@ internal object DesktopUserAgent {
     fun from(systemUserAgent: String): String {
         val major = CHROME_VERSION.find(systemUserAgent)?.groupValues?.get(1)
         if (major != null) {
-            return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
+            return "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
                 "Chrome/$major.0.0.0 Safari/537.36"
         }
         //not Chromium: only the signs of a phone and of WebView go away

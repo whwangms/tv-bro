@@ -71,8 +71,8 @@ internal class WebViewPageZoom(private val webView: WebView) {
 
     companion object {
         private const val BRIDGE = "TVBroZoom"
-        /** The width of the layout of a desktop page in CSS pixels, as in the desktop view of Chrome */
-        private const val DESKTOP_WIDTH = 980
+        /** The width of the layout of a desktop page in CSS pixels (1280 hits desktop breakpoints on 1080p TVs) */
+        private const val DESKTOP_WIDTH = 1280
         /** A factor of [WebView.zoomBy] near its least (it must be above 0.01): the scale stops where the page fits */
         private const val MIN_ZOOM_BY = 0.02f
         /** The time the page takes to lay out with its new viewport */
