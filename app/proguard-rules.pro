@@ -19,6 +19,13 @@
    private *;
 }
 
+-keepattributes *Annotation*
+-keepclassmembers class * {
+   @android.webkit.JavascriptInterface <methods>;
+}
+-keep class com.phlox.tvwebbrowser.webengine.webview.WebViewDesktopEnv$Bridge { *; }
+-keep class com.phlox.tvwebbrowser.webengine.webview.WebViewPageZoom$Bridge { *; }
+
 
 #-keepclasseswithmembers class com.phlox.tvwebbrowser.model.** {
 #    <fields>;
