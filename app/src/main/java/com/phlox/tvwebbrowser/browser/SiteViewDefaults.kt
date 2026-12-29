@@ -12,7 +12,14 @@ object SiteViewDefaults {
     /** Sites and their view */
     private val SITES = mapOf(
         //the desktop pages of Qwant (home and results) are made for big screens: on a TV their text is tiny
-        "qwant.com" to SiteView.MOBILE
+        "qwant.com" to SiteView.MOBILE,
+        //these sites redirect Android UAs to mobile pages regardless of viewport width
+        "bilibili.com" to SiteView.DESKTOP,
+        "iqiyi.com" to SiteView.DESKTOP,
+        "youku.com" to SiteView.DESKTOP,
+        "v.qq.com" to SiteView.DESKTOP,
+        "douyu.com" to SiteView.DESKTOP,
+        "huya.com" to SiteView.DESKTOP
     )
 
     /** The view of the [host] by the list, null when it is not in it */

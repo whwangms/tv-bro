@@ -123,7 +123,6 @@ open class WebViewEx(context: Context, val callback: Callback, val jsInterface: 
     private val uiHandler = Handler(Looper.getMainLooper())
     private val config = AppContext.provideConfig()
     private val siteViewUserAgent = SiteViewUserAgent(this)
-    private val desktopEnv = WebViewDesktopEnv(this)
     private val pageZoom = WebViewPageZoom(this)
     private val mediaControls = WebViewMediaControls(this, WebViewProfiles.cookieManager(profile), { callback.onMediaStateChanged(it) },
         { callback.onPageVideosChanged(it) }, { callback.onMediaVideoChanged(it) })
@@ -132,6 +131,8 @@ open class WebViewEx(context: Context, val callback: Callback, val jsInterface: 
     init {
         //Widevine of sites that ask for more than the L3 of WebView
         WebViewWidevine.install(this)
+        //Avoid software AV1 decoding stutter on TV chips without hardware AV1
+        WebViewAv1Guard.install(this)
         //the contents of blob: downloads come from the page
         WebViewBlobDownloads.install(this)
     }
@@ -717,7 +718,6 @@ open class WebViewEx(context: Context, val callback: Callback, val jsInterface: 
      */
     fun setSiteView(view: SiteView, userAgent: String?) {
         siteViewUserAgent.apply(view, userAgent)
-        desktopEnv.desktopMode = (view == SiteView.DESKTOP)
         pageZoom.wideView = view.wide
     }
 
