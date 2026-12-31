@@ -5,12 +5,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.Choreographer
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -82,6 +85,41 @@ class WebViewWebEngine(val tab: BrowserTab) : WebEngine, VirtualCursorSupport, S
     private var lostPage: LostPage? = null
     /** The view is paused (the activity paused, or the tab is not shown) until the tab is shown again */
     private var paused = false
+    /** Keeps Android ViewRootImpl / Choreographer VSync synced with Chromium video frames while playing */
+    private var videoKeepAliveActive = false
+    private val videoFrameCallback = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!videoKeepAliveActive) return
+            val layout = cursorLayout
+            if (paused || _mediaState.value?.playing != true || layout == null || !layout.isAttachedToWindow) {
+                stopVideoKeepAlive()
+                return
+            }
+            layout.postInvalidateOnAnimation()
+            (fullScreenView ?: webView)?.postInvalidateOnAnimation()
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    private fun updateVideoKeepAlive() {
+        val layout = cursorLayout
+        val shouldRun = !paused && _mediaState.value?.playing == true && layout != null && layout.isAttachedToWindow
+        layout?.keepScreenOn = shouldRun
+        if (shouldRun && !videoKeepAliveActive) {
+            videoKeepAliveActive = true
+            Choreographer.getInstance().postFrameCallback(videoFrameCallback)
+        } else if (!shouldRun && videoKeepAliveActive) {
+            stopVideoKeepAlive()
+        }
+    }
+
+    private fun stopVideoKeepAlive() {
+        if (videoKeepAliveActive) {
+            videoKeepAliveActive = false
+            Choreographer.getInstance().removeFrameCallback(videoFrameCallback)
+        }
+        cursorLayout?.keepScreenOn = false
+    }
 
     private class LostPage(val url: String, val crashed: Boolean)
 
@@ -289,10 +327,12 @@ class WebViewWebEngine(val tab: BrowserTab) : WebEngine, VirtualCursorSupport, S
     override fun onResume() {
         paused = false
         webView?.onResume()
+        updateVideoKeepAlive()
     }
 
     override fun onPause() {
         paused = true
+        stopVideoKeepAlive()
         webView?.onPause()
     }
 
@@ -402,6 +442,7 @@ class WebViewWebEngine(val tab: BrowserTab) : WebEngine, VirtualCursorSupport, S
      * listeners) refer to it from native code until it is destroyed
      */
     private fun dropView() {
+        stopVideoKeepAlive()
         cursorLayout?.let { (it.parent as? ViewGroup)?.removeView(it) }
         webView?.let {
             it.releaseMediaControls()
@@ -469,11 +510,23 @@ class WebViewWebEngine(val tab: BrowserTab) : WebEngine, VirtualCursorSupport, S
 
         override fun onShowCustomView(view: View) {
             callback?.onPrepareForFullscreen()
-            webView?.visibility = View.GONE
-            cursorLayout?.apply {
-                addView(view)
+            if (view.background == null) {
+                view.setBackgroundColor(Color.BLACK)
             }
+            // Keep WebView VISIBLE underneath the opaque fullscreen view so Chromium does not treat the
+            // renderer as hidden/GONE (which throttles JS timers, MSE buffer feeding, and frame compositing).
+            webView?.apply {
+                descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                isFocusable = false
+                isFocusableInTouchMode = false
+            }
+            cursorLayout?.addView(
+                view,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            )
+            view.requestFocus()
             fullScreenView = view
+            updateVideoKeepAlive()
         }
 
         override fun onHideCustomView() {
@@ -481,8 +534,15 @@ class WebViewWebEngine(val tab: BrowserTab) : WebEngine, VirtualCursorSupport, S
                 cursorLayout?.removeView(fullScreenView)
                 fullScreenView = null
             }
-            webView?.visibility = View.VISIBLE
+            webView?.apply {
+                visibility = View.VISIBLE
+                descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+                isFocusable = true
+                isFocusableInTouchMode = true
+                requestFocus()
+            }
             callback?.onExitFullscreen()
+            updateVideoKeepAlive()
         }
 
         override fun onRenderProcessGone(didCrash: Boolean) {
@@ -639,6 +699,7 @@ class WebViewWebEngine(val tab: BrowserTab) : WebEngine, VirtualCursorSupport, S
 
         override fun onMediaStateChanged(state: MediaState?) {
             _mediaState.value = state
+            updateVideoKeepAlive()
         }
 
         override fun onPageVideosChanged(videos: List<PageVideo>) {

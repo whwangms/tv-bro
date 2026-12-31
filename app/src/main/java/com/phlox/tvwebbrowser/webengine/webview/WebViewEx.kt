@@ -207,6 +207,7 @@ open class WebViewEx(context: Context, val callback: Callback, val jsInterface: 
     }
 
     init {
+        overScrollMode = OVER_SCROLL_NEVER
         with(settings) {
             //Safe Browsing is always on (the default of WebView), whether ads of the site are blocked or not
             javaScriptEnabled = true
